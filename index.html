@@ -92,6 +92,26 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<script>
+try {
+    window.localStorage.getItem('test');
+} catch (e) {
+    const memStore = {};
+    Object.defineProperty(window, 'localStorage', {
+        value: {
+            getItem: k => memStore[k] || null,
+            setItem: (k, v) => { memStore[k] = String(v); },
+            removeItem: k => { delete memStore[k]; },
+            clear: () => { for (let k in memStore) delete memStore[k]; }
+        }
+    });
+}
+try {
+    if (!window.indexedDB) throw new Error();
+} catch (e) {
+    Object.defineProperty(window, 'indexedDB', { value: null });
+}
+</script>
 <script src="https://unpkg.com"></script>
 <script>
 window.platformType = 'none';
