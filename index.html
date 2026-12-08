@@ -111,51 +111,53 @@ try {
 } catch (e) {
     Object.defineProperty(window, 'indexedDB', { value: null });
 }
-</script>
-<script src="https://unpkg.com"></script>
-<script>
-window.platformType = 'none';
+
+window.platformType = 'vk';
 window.adRewarded = false;
 
-window.addEventListener('load', () => {
-    if (typeof vkBridge !== 'undefined') {
-        vkBridge.send('VKWebAppInit').then(res => {
-            if (res.result) {
-                window.platformType = 'vk';
-            }
-        }).catch(err => console.error('VK init error:', err));
+function sendVKBridge(method, params) {
+    window.parent.postMessage({
+        handler: method,
+        params: params || {},
+        type: 'vk-connect'
+    }, '*');
+}
+
+// Сразу сообщаем ВК, что приложение готово, чтобы убрать заставку vk games
+sendVKBridge('VKWebAppInit', {});
+window.addEventListener('load', () => sendVKBridge('VKWebAppInit', {}));
+
+window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'VKWebAppShowOrderBoxResult' && data.data && data.data.success) {
+        if (window._pendingProductId) {
+            window.lastBoughtProduct = window._pendingProductId;
+            window._pendingProductId = '';
+        }
+    }
+    if (data.type === 'VKWebAppShowNativeAdsResult' && data.data) {
+        if (data.data.result) window.adRewarded = true;
+        window.adStatus = 'closed';
+    }
+    if (data.type === 'VKWebAppShowNativeAdsFailed') {
+        window.adStatus = 'error';
     }
 });
 
 window.buyWebProduct = function(productId) {
-    if (typeof vkBridge !== 'undefined') {
-        vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: productId })
-            .then(data => {
-                if (data.success) {
-                    window.lastBoughtProduct = productId;
-                }
-            }).catch(err => console.error('VK buy error:', err));
-    }
+    window._pendingProductId = productId;
+    sendVKBridge('VKWebAppShowOrderBox', { type: 'item', item: productId });
 };
 
 window.showWebRewarded = function() {
-    if (typeof vkBridge !== 'undefined') {
-        window.adStatus = 'opened';
-        vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' })
-            .then(data => {
-                if (data.result) window.adRewarded = true;
-                setTimeout(() => { window.adStatus = 'closed'; }, 100);
-            }).catch(() => { window.adStatus = 'error'; });
-    }
+    window.adStatus = 'opened';
+    sendVKBridge('VKWebAppShowNativeAds', { ad_format: 'reward' });
 };
 
 window.showWebInterstitial = function() {
-    if (typeof vkBridge !== 'undefined') {
-        window.adStatus = 'opened';
-        vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'interstitial' })
-            .then(() => { window.adStatus = 'closed'; })
-            .catch(() => { window.adStatus = 'error'; });
-    }
+    window.adStatus = 'opened';
+    sendVKBridge('VKWebAppShowNativeAds', { ad_format: 'interstitial' });
 };
 </script>
 
